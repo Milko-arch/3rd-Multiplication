@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FOOTPRINTS - Multiplication Wheel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@400;700&family=Great+Vibes&display=swap');
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f0f9ff;
+            overflow-x: hidden;
+            transition: background-color 0.3s ease;
+        }
+
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .bg-error {
+            background-color: #fee2e2 !important;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .smoked-glass-overlay {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 15;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+            opacity: 0;
+            mask-image: radial-gradient(circle at 88% 50%, transparent 40px, black 46px);
+            -webkit-mask-image: radial-gradient(circle at 88% 50%, transparent 40px, black 46px);
+        }
+
+        .wheel-dimmed .smoked-glass-overlay {
+            opacity: 1;
+        }
+
+        #wheel {
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            border: 8px solid #333;
+            position: relative;
+            transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1);
+            overflow: hidden;
+            background: white;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            z-index: 5;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .segment {
+            position: absolute;
+            width: 50%;
+            height: 50%;
+            transform-origin: 100% 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .number-wrapper {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 6;
+            pointer-events: none;
+            transform-origin: center center;
+        }
+
+        .number-text {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1);
+            display: block;
+            text-align: center;
+            line-height: 1;
+        }
+
+        .marker {
+            position: absolute;
+            right: -5px; 
+            top: 50%;
+            transform: translateY(-50%) rotate(90deg);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 30px solid #ef4444;
+            z-index: 25;
+            filter: drop-shadow(2px 0px 2px rgba(0,0,0,0.2));
+            pointer-events: none;
+        }
+
+        .center-circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px;
+            height: 80px;
+            background: white;
+            border: 4px solid #333;
+            border-radius: 50%;
+            z-index: 20;
+            display: flex;
+            flex-direction: row; 
+            align-items: center;
+            justify-content: center;
+            font-family: 'Fredoka One', cursive;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            pointer-events: none;
+            gap: 2px;
+        }
+
+        .feedback-card {
+            min-height: 140px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #status-modal, #cert-name-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            display: none;
+        }
+
+        /* Certificate Styles for PDF */
+        #printable-cert-wrapper {
+            position: absolute;
+            left: -9999px;
+            top: -9999px;
+            width: 800px;
+        }
+
+        #printable-cert {
+            width: 800px;
+            height: 600px;
+            background: white;
+            border: 20px solid #1e40af;
+            outline: 5px solid #3b82f6;
+            padding: 40px;
+            text-align: center;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .cert-title { font-family: 'Fredoka One', cursive; font-size: 48px; color: #1e40af; margin-bottom: 0; }
+        .cert-subtitle { font-size: 20px; font-weight: bold; color: #64748b; text-transform: uppercase; letter-spacing: 4px; }
+        .cert-name { font-family: 'Great Vibes', cursive; font-size: 64px; color: #1e3a8a; border-bottom: 2px solid #cbd5e1; display: inline-block; min-width: 450px; margin: 20px 0; }
+        .cert-score { font-size: 32px; font-weight: 900; color: #10b981; margin: 10px 0; }
+
+        .confetti {
+            position: fixed;
+            width: 100px;
+            height: 10px;
+            z-index: 100;
+            top: -10px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6 flex flex-col min-h-screen" id="app-body">
+
+    <div id="game-container" class="max-w-md mx-auto bg-white rounded-3xl shadow-xl overflow-hidden border-4 border-indigo-100 w-full transition-transform">
+        <!-- Header -->
+        <div class="bg-indigo-600 p-4 text-white text-center relative">
+            <div class="mb-1 text-xs font-bold tracking-[0.2em] opacity-80 uppercase">FOOTPRINTS</div>
+            <h1 class="text-2xl font-bold" style="font-family: 'Fredoka One', cursive;">Multiplication Fun!</h1>
+            <div class="flex justify-center mt-2 gap-2">
+                <button id="btn-mode-practice" onclick="setMode('practice')" class="px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider transition-colors bg-white text-indigo-600 shadow-sm">Practice</button>
+                <button id="btn-mode-quiz" onclick="setMode('quiz')" class="px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider transition-colors bg-indigo-800 text-indigo-200">Quiz</button>
+            </div>
+        </div>
+
+        <div class="p-5">
+            <!-- Screen 1: Selection -->
+            <div id="selection-screen">
+                <label class="block text-gray-700 font-bold mb-2 text-center text-sm uppercase">Select Tables:</label>
+                <div class="flex flex-wrap justify-center gap-2 mb-4" id="table-selector"></div>
+                
+                <div id="quiz-start-container" class="hidden flex flex-col gap-2 items-center mb-4">
+                    <button onclick="startQuiz()" class="w-full bg-green-500 text-white px-6 py-3 rounded-xl font-bold shadow-lg hover:bg-green-600 transition-all">Start Quiz!</button>
+                    <button onclick="openNamePrompt()" class="w-full bg-blue-600 text-white px-6 py-3 rounded-xl font-bold shadow-lg hover:bg-blue-700 transition-all flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>
+                        Print My Certificate
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Game Area -->
+            <div id="game-area" class="hidden">
+                <div class="wheel-container mb-4">
+                    <div class="smoked-glass-overlay"></div>
+                    <div class="marker"></div>
+                    <div class="center-circle">
+                        <span id="current-table-display" class="text-2xl text-indigo-700">4</span>
+                        <span class="text-lg text-gray-400">x</span>
+                    </div>
+                    <div id="wheel" onclick="spin()"></div>
+                </div>
+
+                <div class="mb-6 px-4">
+                    <div class="flex items-center gap-4 bg-indigo-50 p-2 rounded-2xl border-2 border-indigo-100">
+                        <span class="text-xl" title="Slow">🐢</span>
+                        <input id="voice-speed" type="range" min="0.5" max="2" step="0.1" value="1.1" class="w-full h-2 bg-indigo-200 rounded-lg appearance-none cursor-pointer">
+                        <span class="text-xl" title="Fast">🐇</span>
+                    </div>
+                </div>
+
+                <div class="text-center">
+                    <div class="feedback-card bg-indigo-50 rounded-2xl p-4 border-2 border-indigo-200">
+                        <div id="idle-text" class="text-indigo-300 font-medium">Tap the wheel to spin!</div>
+                        <div id="result-display" class="hidden text-center flex flex-col items-center">
+                            <p class="text-indigo-400 text-xs uppercase tracking-widest font-bold mb-1">Result Found</p>
+                            <div class="flex items-center gap-3">
+                                <p id="operation-text" class="text-3xl font-black text-indigo-700"></p>
+                                <button id="btn-repeat" onclick="repeatAudio()" class="bg-indigo-600 text-white p-2 rounded-full shadow-lg">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="quiz-display" class="hidden w-full">
+                            <p id="quiz-question" class="text-xl font-bold text-indigo-800 mb-3 text-center"></p>
+                            <div id="options-grid" class="grid grid-cols-2 gap-2"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="border-t border-gray-100 p-4 text-center">
+            <p class="text-indigo-400 text-sm font-bold tracking-wide">By: Ing. Milko Gonzales C.</p>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="status-modal">
+        <div class="bg-white p-8 rounded-3xl text-center shadow-2xl max-w-xs w-full">
+            <h2 class="text-2xl font-bold text-indigo-700 mb-2">Quiz Finished!</h2>
+            <div id="score-result" class="text-4xl font-black mb-4 text-green-500">0%</div>
+            <p id="score-message" class="text-gray-600 mb-6">Great effort!</p>
+            <button onclick="closeModal()" class="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold">Back to Menu</button>
+        </div>
+    </div>
+
+    <div id="cert-name-modal">
+        <div class="bg-white p-8 rounded-3xl text-center shadow-2xl max-w-sm w-full">
+            <h2 class="text-2xl font-bold text-indigo-700 mb-2">Your Certificate</h2>
+            <p class="text-gray-500 mb-6">Enter your name to generate your PDF certificate:</p>
+            <input type="text" id="user-name" class="w-full p-4 border-2 border-indigo-100 rounded-xl mb-6 text-center text-xl font-bold outline-none focus:border-indigo-500" placeholder="Student Name">
+            <div class="flex gap-2">
+                <button onclick="document.getElementById('cert-name-modal').style.display='none'" class="flex-1 bg-gray-200 text-gray-700 py-3 rounded-xl font-bold">Cancel</button>
+                <button onclick="downloadCertificate()" class="flex-1 bg-blue-600 text-white py-3 rounded-xl font-bold">Download PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Certificate Container -->
+    <div id="printable-cert-wrapper">
+        <div id="printable-cert">
+            <div class="cert-subtitle">Certificate of Excellence</div>
+            <h1 class="cert-title">DIPLOMA</h1>
+            <p style="margin-top: 15px; font-size: 18px; color: #475569;">This certifies that</p>
+            <div class="cert-name" id="cert-pdf-name">Student Name</div>
+            <p style="font-size: 18px; color: #475569;">Has successfully mastered the multiplication tables with an average of:</p>
+            <div class="cert-score" id="cert-pdf-score">0%</div>
+            <p style="margin-top: 15px; font-weight: bold; color: #1e3a8a;" id="cert-pdf-tables">Tables Approved: 2, 4, 5</p>
+            
+            <div style="margin-top: 40px; display: flex; width: 100%; justify-content: space-around; align-items: flex-end;">
+                <div style="width: 150px; border-top: 1px solid #cbd5e1; padding-top: 5px; font-size: 12px; color: #94a3b8;">Date</div>
+                <div style="width: 100px; height: 100px; background: #fbbf24; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 900; transform: rotate(-15deg); border: 4px dashed #f59e0b; font-size: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">PASS</div>
+                <div style="width: 150px; border-top: 1px solid #cbd5e1; padding-top: 5px; font-size: 12px; color: #94a3b8;">Signature</div>
+            </div>
+            <div style="margin-top: 30px; font-size: 10px; color: #cbd5e1;">Generated by FOOTPRINTS Multiplication System</div>
+        </div>
+    </div>
+
+    <script>
+        const wheel = document.getElementById('wheel');
+        const tableSelector = document.getElementById('table-selector');
+        const currentTableDisplay = document.getElementById('current-table-display');
+        const operationText = document.getElementById('operation-text');
+        const resultDisplay = document.getElementById('result-display');
+        const idleText = document.getElementById('idle-text');
+        const quizDisplay = document.getElementById('quiz-display');
+        const quizQuestion = document.getElementById('quiz-question');
+        const optionsGrid = document.getElementById('options-grid');
+        const speedInput = document.getElementById('voice-speed');
+        const gameArea = document.getElementById('game-area');
+        const quizStartContainer = document.getElementById('quiz-start-container');
+        const appBody = document.getElementById('app-body');
+        const gameContainer = document.getElementById('game-container');
+        const statusModal = document.getElementById('status-modal');
+
+        let gameMode = 'practice'; 
+        let selectedTables = [4];
+        let currentTable = 4;
+        let isSpinning = false;
+        let currentRotation = 0;
+        let lastSelectedMultiplier = null;
+        let currentFullText = "";
+        let isWaitingForAnswer = false;
+        
+        let availableMultipliers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        const colors = ['#f87171', '#fb923c', '#fbbf24', '#facc15', '#a3e635', '#4ade80', '#34d399', '#2dd4bf', '#22d3ee', '#38bdf8'];
+        let numberElements = [];
+
+        // Track passed tables and scores
+        let passedTableScores = {}; 
+        let quizSession = { correct: 0, total: 0, tableStarted: null };
+
+        function setMode(mode) {
+            if (isSpinning || isWaitingForAnswer) return;
+            gameMode = mode;
+            document.getElementById('btn-mode-practice').className = mode === 'practice' ? 'px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white text-indigo-600 shadow-sm' : 'px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-800 text-indigo-200';
+            document.getElementById('btn-mode-quiz').className = mode === 'quiz' ? 'px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white text-indigo-600 shadow-sm' : 'px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-800 text-indigo-200';
+
+            if (mode === 'practice') {
+                selectedTables = [selectedTables[0] || 4];
+                quizStartContainer.classList.add('hidden');
+                gameArea.classList.remove('hidden');
+                resetGame();
+            } else {
+                selectedTables = [];
+                gameArea.classList.add('hidden');
+                quizStartContainer.classList.remove('hidden');
+                updateSelectionUI();
+            }
+        }
+
+        function initSelectors() {
+            tableSelector.innerHTML = '';
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.createElement('button');
+                btn.innerText = i;
+                btn.id = `table-btn-${i}`;
+                btn.onclick = (e) => toggleTableSelection(i);
+                tableSelector.appendChild(btn);
+            }
+            updateSelectionUI();
+        }
+
+        function toggleTableSelection(val) {
+            if (isSpinning || isWaitingForAnswer) return;
+            if (gameMode === 'practice') {
+                selectedTables = [val];
+                currentTable = val;
+                currentTableDisplay.innerText = val;
+                resetGame();
+            } else {
+                if (selectedTables.includes(val)) {
+                    selectedTables = selectedTables.filter(t => t !== val);
+                } else {
+                    selectedTables.push(val);
+                }
+            }
+            updateSelectionUI();
+        }
+
+        function updateSelectionUI() {
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.getElementById(`table-btn-${i}`);
+                if (passedTableScores[i] >= 80) {
+                    btn.className = 'w-10 h-10 rounded-xl font-bold bg-green-500 text-white shadow-md transition-all border-2 border-green-600';
+                } else if (selectedTables.includes(i)) {
+                    btn.className = 'w-10 h-10 rounded-xl font-bold bg-indigo-600 text-white shadow-md scale-110 transition-all';
+                } else {
+                    btn.className = 'w-10 h-10 rounded-xl font-bold bg-gray-100 text-gray-600 hover:bg-indigo-100 transition-all';
+                }
+            }
+        }
+
+        function startQuiz() {
+            if (selectedTables.length === 0) return;
+            quizSession = { correct: 0, total: 0, tableStarted: selectedTables[0] };
+            gameArea.classList.remove('hidden');
+            resetGame();
+        }
+
+        function resetGame() {
+            availableMultipliers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+            currentRotation = 0;
+            lastSelectedMultiplier = null;
+            currentFullText = "";
+            isWaitingForAnswer = false;
+            idleText.classList.remove('hidden');
+            resultDisplay.classList.add('hidden');
+            quizDisplay.classList.add('hidden');
+            wheel.style.transition = 'none';
+            wheel.style.transform = `rotate(0deg)`;
+            createWheel();
+            setTimeout(() => { wheel.style.transition = 'transform 4s cubic-bezier(0.15, 0, 0.15, 1)'; }, 50);
+        }
+
+        function createWheel() {
+            wheel.innerHTML = '';
+            numberElements = [];
+            if (availableMultipliers.length === 0) return;
+            const angleStep = 360 / availableMultipliers.length;
+            availableMultipliers.forEach((num, i) => {
+                const segmentRotation = i * angleStep;
+                const segment = document.createElement('div');
+                segment.className = 'segment';
+                segment.style.backgroundColor = colors[(num - 1) % colors.length];
+                segment.style.transform = `rotate(${segmentRotation}deg) skewY(${90 - angleStep}deg)`;
+                wheel.appendChild(segment);
+                const textAngle = segmentRotation + (angleStep / 2);
+                const wrapper = document.createElement('div');
+                wrapper.className = 'number-wrapper';
+                const x = Math.cos(textAngle * Math.PI / 180) * 100;
+                const y = Math.sin(textAngle * Math.PI / 180) * 100;
+                wrapper.style.left = `calc(50% + ${x}px)`;
+                wrapper.style.top = `calc(50% + ${y}px)`;
+                wrapper.style.transform = `translate(-50%, -50%)`;
+                const textSpan = document.createElement('span');
+                textSpan.className = 'number-text';
+                textSpan.innerText = num;
+                textSpan.style.transform = `rotate(-${currentRotation}deg)`; 
+                wrapper.appendChild(textSpan);
+                wheel.appendChild(wrapper);
+                numberElements.push({ element: textSpan, baseAngle: textAngle, multiplier: num });
+            });
+        }
+
+        function speak(text, callback) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'en-US'; 
+            u.rate = parseFloat(speedInput.value) || 1.1;
+            if (callback) u.onend = callback;
+            window.speechSynthesis.speak(u);
+        }
+
+        function repeatAudio() { if (currentFullText) speak(currentFullText); }
+
+        function triggerConfetti() {
+            for (let i = 0; i < 50; i++) {
+                const c = document.createElement('div');
+                c.classList.add('confetti');
+                c.style.left = Math.random() * 100 + 'vw';
+                c.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                c.style.width = Math.random() * 10 + 5 + 'px';
+                c.style.height = c.style.width;
+                document.body.appendChild(c);
+                const a = c.animate([{ top: '-10px', opacity: 1 }, { top: '100vh', opacity: 0 }], { duration: Math.random() * 2000 + 1000 });
+                a.onfinish = () => c.remove();
+            }
+        }
+
+        function triggerErrorEffect() {
+            appBody.classList.add('bg-error');
+            gameContainer.classList.add('shake');
+            setTimeout(() => { appBody.classList.remove('bg-error'); gameContainer.classList.remove('shake'); }, 500);
+        }
+
+        function spin() {
+            if (isSpinning || availableMultipliers.length === 0 || isWaitingForAnswer) return;
+            if (lastSelectedMultiplier !== null) {
+                availableMultipliers = availableMultipliers.filter(m => m !== lastSelectedMultiplier);
+                lastSelectedMultiplier = null;
+                if (availableMultipliers.length === 0) {
+                    showFinalScore();
+                    return;
+                }
+                createWheel();
+            }
+            if (gameMode === 'quiz') {
+                currentTable = selectedTables[Math.floor(Math.random() * selectedTables.length)];
+                currentTableDisplay.innerText = currentTable;
+            }
+            isSpinning = true;
+            wheel.parentElement.classList.add('wheel-dimmed');
+            idleText.classList.add('hidden');
+            resultDisplay.classList.add('hidden');
+            quizDisplay.classList.add('hidden');
+            const spins = 5 + Math.floor(Math.random() * 5);
+            const randomIndex = Math.floor(Math.random() * availableMultipliers.length);
+            const selectedItem = numberElements[randomIndex];
+            const targetExtraDegrees = (360 - selectedItem.baseAngle) % 360;
+            let distance = targetExtraDegrees - (currentRotation % 360);
+            if (distance <= 0) distance += 360;
+            currentRotation += (spins * 360) + distance;
+            wheel.style.transform = `rotate(${currentRotation}deg)`;
+            numberElements.forEach(item => { item.element.style.transform = `rotate(-${currentRotation}deg)`; });
+            setTimeout(() => {
+                isSpinning = false;
+                wheel.parentElement.classList.remove('wheel-dimmed');
+                const multiplier = selectedItem.multiplier;
+                if (gameMode === 'practice') {
+                    lastSelectedMultiplier = multiplier;
+                    currentFullText = `${currentTable} times ${multiplier} equals ${currentTable * multiplier}`;
+                    operationText.innerText = `${currentTable} x ${multiplier} = ${currentTable * multiplier}`;
+                    resultDisplay.classList.remove('hidden');
+                    speak(currentFullText);
+                } else {
+                    showQuizOptions(currentTable, multiplier, currentTable * multiplier);
+                }
+            }, 4000);
+        }
+
+        function showQuizOptions(t, m, correct) {
+            isWaitingForAnswer = true;
+            quizDisplay.classList.remove('hidden');
+            quizQuestion.innerText = `How much is ${t} x ${m}?`;
+            optionsGrid.innerHTML = '';
+            speak(`How much is ${t} times ${m}?`);
+            let opts = [correct];
+            while(opts.length < 4) {
+                let fake = correct + (Math.floor(Math.random() * 11) - 5);
+                if (fake > 0 && !opts.includes(fake)) opts.push(fake);
+            }
+            opts.sort(() => Math.random() - 0.5);
+            opts.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'bg-white border-2 border-indigo-200 text-indigo-700 font-bold py-3 rounded-xl hover:bg-indigo-100 shadow-sm transition-all active:scale-95';
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(opt, correct, m);
+                optionsGrid.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(chosen, correct, m) {
+            isWaitingForAnswer = false;
+            quizSession.total++;
+            const buttons = optionsGrid.querySelectorAll('button');
+            buttons.forEach(b => {
+                b.disabled = true;
+                if (parseInt(b.innerText) === correct) b.classList.add('bg-green-500', 'text-white', 'border-green-600');
+                else if (parseInt(b.innerText) === chosen) b.classList.add('bg-red-500', 'text-white', 'border-red-600');
+            });
+            if (chosen === correct) {
+                quizSession.correct++;
+                triggerConfetti();
+                lastSelectedMultiplier = m;
+                speak("Correct!", () => { setTimeout(spin, 500); });
+            } else {
+                triggerErrorEffect();
+                lastSelectedMultiplier = m; 
+                speak(`Incorrect. It was ${correct}`, () => { setTimeout(spin, 500); });
+            }
+        }
+
+        function showFinalScore() {
+            const percentage = Math.round((quizSession.correct / quizSession.total) * 100);
+            const resultDiv = document.getElementById('score-result');
+            const messageDiv = document.getElementById('score-message');
+            
+            resultDiv.innerText = `${percentage}%`;
+            
+            if (percentage >= 80) {
+                resultDiv.className = 'text-4xl font-black mb-4 text-green-500';
+                messageDiv.innerText = "Excellent! Mastery achieved.";
+                const currentT = quizSession.tableStarted;
+                if (!passedTableScores[currentT] || percentage > passedTableScores[currentT]) {
+                    passedTableScores[currentT] = percentage;
+                }
+                triggerConfetti();
+            } else {
+                resultDiv.className = 'text-4xl font-black mb-4 text-orange-500';
+                messageDiv.innerText = "Good try! Aim for 80%.";
+            }
+            
+            statusModal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            statusModal.style.display = 'none';
+            gameArea.classList.add('hidden');
+            quizStartContainer.classList.remove('hidden');
+            selectedTables = [];
+            updateSelectionUI();
+            resetGame();
+        }
+
+        function openNamePrompt() {
+            const approvedCount = Object.keys(passedTableScores).filter(k => passedTableScores[k] >= 80).length;
+            if (approvedCount === 0) {
+                const dummyDiv = document.createElement('div');
+                dummyDiv.innerHTML = `<div style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:white;padding:2rem;border-radius:1rem;box-shadow:0 0 20px rgba(0,0,0,0.2);z-index:1000;text-align:center;"><p style="font-weight:bold;margin-bottom:1rem;">You haven't approved any tables yet!</p><button onclick="this.parentElement.remove()" style="background:#4f46e5;color:white;padding:0.5rem 1.5rem;border-radius:0.5rem;">Ok</button></div>`;
+                document.body.appendChild(dummyDiv);
+                return;
+            }
+            document.getElementById('cert-name-modal').style.display = 'flex';
+        }
+
+        // --- NEW CLOUD SAVING FUNCTION ---
+        async function saveResultToCloud(payload) {
+            const endpoint = "https://script.google.com/macros/s/AKfycbyAq9DVA2ee7Vtge9vND5PeucQposM_rYbup_nkP4DSvBxAkYmVBDcSeM3FefSy1g9x/exec";
+            try {
+                await fetch(endpoint, {
+                    method: 'POST',
+                    mode: 'no-cors', // Essential for Google Apps Script web apps
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+            } catch (error) {
+                console.error("Error saving to cloud:", error);
+            }
+        }
+
+        function downloadCertificate() {
+            const nameInput = document.getElementById('user-name');
+            const name = nameInput.value.trim() || "Genius Student";
+            const approvedTables = Object.keys(passedTableScores).filter(k => passedTableScores[k] >= 80).sort((a,b) => a-b);
+            const totalScore = approvedTables.reduce((sum, k) => sum + passedTableScores[k], 0);
+            const average = Math.round(totalScore / approvedTables.length);
+            const approvedTablesStr = approvedTables.join(', ');
+
+            // Prepare Cloud Payload
+            const cloudPayload = {
+                "name": name,
+                "grade": "3rd Mul " + approvedTablesStr,
+                "testResult": `${average}%`,
+                "date": new Date().toLocaleString()
+            };
+
+            // Trigger Save (Background)
+            saveResultToCloud(cloudPayload);
+
+            // Update Certificate UI
+            document.getElementById('cert-pdf-name').innerText = name;
+            document.getElementById('cert-pdf-score').innerText = `${average}%`;
+            document.getElementById('cert-pdf-tables').innerText = `Tables Approved: ${approvedTablesStr}`;
+
+            const element = document.getElementById('printable-cert');
+            
+            const opt = {
+                margin:       0,
+                filename:     `Certificate_${name.replace(/\s+/g, '_')}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { 
+                    scale: 2, 
+                    useCORS: true, 
+                    logging: false,
+                    letterRendering: true,
+                    windowWidth: 800,
+                    windowHeight: 600
+                },
+                jsPDF:        { unit: 'px', format: [800, 600], orientation: 'landscape' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                document.getElementById('cert-name-modal').style.display = 'none';
+            });
+        }
+
+        initSelectors();
+    </script>
+</body>
+</html>
